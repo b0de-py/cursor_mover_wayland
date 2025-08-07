@@ -7,7 +7,7 @@ mod mouse_mover;
 use mouse_mover::MouseMover;
 
 fn main() {
-    let running = Arc::new(AtomicBool::new(true));
+    let running = Arc::new(AtomicBool::new(false)); // Começa como false
     let r = running.clone();
 
     ctrlc::set_handler(move || {
@@ -20,9 +20,6 @@ fn main() {
     let radius = 200;
     let delay_ms = 10;
 
-    let mut mover = MouseMover::new(center_x, center_y, radius, delay_ms);
-    let mut is_running = false;
-
     println!("Digite 'start' para começar a mover o cursor e 'stop' para parar.");
     println!("Pressione Ctrl+C para sair do programa.");
 
@@ -31,20 +28,25 @@ fn main() {
         let line = line.unwrap().trim().to_lowercase();
         match line.as_str() {
             "start" => {
-                if !is_running {
-                    is_running = true;
-                    let running_clone = running.clone();
-                    thread::spawn(move || {
-                        mover.start_circular_movement(running_clone);
-                    });
-                    println!("Movimento iniciado.");
-                } else {
+                // A lógica de `is_running` agora é feita pela variável atômica `running`
+                // para garantir que apenas uma thread de movimento esteja ativa.
+                if running.load(Ordering::SeqCst) {
                     println!("O movimento já está em execução.");
+                    continue;
                 }
+
+                running.store(true, Ordering::SeqCst);
+                let running_clone = running.clone();
+
+                thread::spawn(move || {
+                    let mut mover = MouseMover::new(center_x, center_y, radius, delay_ms);
+                    mover.start_circular_movement(running_clone);
+                });
+                
+                println!("Movimento iniciado.");
             }
             "stop" => {
-                if is_running {
-                    is_running = false;
+                if running.load(Ordering::SeqCst) {
                     running.store(false, Ordering::SeqCst);
                     println!("Movimento parado.");
                 } else {
@@ -54,10 +56,6 @@ fn main() {
             _ => {
                 println!("Comando não reconhecido. Use 'start' ou 'stop'.");
             }
-        }
-
-        if !running.load(Ordering::SeqCst) {
-            break;
         }
     }
 }
