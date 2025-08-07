@@ -1,0 +1,8 @@
+[package]
+name = "cursor_mover_wayland"
+version = "0.1.0"
+edition = "2021"
+
+[dependencies]
+enigo = "0.0.14"
+ctrlc = "3.2.5"
